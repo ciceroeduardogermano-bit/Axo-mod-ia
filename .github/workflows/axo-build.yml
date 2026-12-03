@@ -1,17 +1,17 @@
 
-name: AXO Mod AI Build
+name: AXO Mod AI - NeoForge Build
 
 on:
   workflow_dispatch:
   push:
-    branches: ["main", "master"]
+    branches: ["main"]
 
 jobs:
-  build:
+  build-neoforge:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Baixar código
+      - name: Baixar repositório
         uses: actions/checkout@v4
 
       - name: Configurar Java 21
@@ -23,14 +23,46 @@ jobs:
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Compilar mod
-        run: chmod +x ./gradlew && ./gradlew build --no-daemon
+      - name: Extrair projeto NeoForge
+        shell: bash
+        run: |
+          set -euo pipefail
 
-      - name: Guardar JARs
+          ZIP="Axo-mod-ia-NeoForge-laboratorio.zip"
+
+          if [ ! -f "$ZIP" ]; then
+            echo "::error::Arquivo ZIP não encontrado."
+            exit 1
+          fi
+
+          mkdir -p _axo_neoforge_extraido
+          unzip -oq "$ZIP" -d _axo_neoforge_extraido
+
+          GRADLEW="$(find _axo_neoforge_extraido -type f -name gradlew -print -quit)"
+
+          if [ -z "$GRADLEW" ]; then
+            echo "::error::Não encontrei o Gradle Wrapper dentro do ZIP."
+            find _axo_neoforge_extraido -maxdepth 5 -type f
+            exit 1
+          fi
+
+          PROJECT_DIR="$(dirname "$GRADLEW")"
+          echo "Projeto encontrado: $PROJECT_DIR"
+          echo "AXO_PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Compilar projeto NeoForge
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$AXO_PROJECT_DIR"
+          chmod +x ./gradlew
+          ./gradlew build --no-daemon
+
+      - name: Guardar JARs compilados
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: axo-mod-build
-          path: build/libs/*.jar
+          name: axo-neoforge-build
+          path: _axo_neoforge_extraido/**/build/libs/*.jar
           if-no-files-found: warn
           retention-days: 7
